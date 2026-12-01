@@ -68,7 +68,7 @@ for ax, t in zip(axes.flatten(), simple_returns.columns):
     ax.set_title(t)
 
 plt.tight_layout()
-#plt.show()
+plt.show()
 
 
 fig, axes = plt.subplots(2, 2, figsize=(10, 8))
@@ -79,7 +79,7 @@ for ax, t in zip(axes.flatten(), simple_returns.columns):
     ax.set_title(t)
 
 plt.tight_layout()
-#plt.show()
+plt.show()
 
 
 results = {}
