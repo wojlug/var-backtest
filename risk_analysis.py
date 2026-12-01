@@ -68,6 +68,7 @@ for ax, t in zip(axes.flatten(), simple_returns.columns):
     ax.set_title(t)
 
 plt.tight_layout()
+fig.savefig("figures/histograms.png", dpi=150)
 plt.show()
 
 
@@ -79,6 +80,7 @@ for ax, t in zip(axes.flatten(), simple_returns.columns):
     ax.set_title(t)
 
 plt.tight_layout()
+fig.savefig("figures/qqplots.png", dpi=150)
 plt.show()
 
 
@@ -146,8 +148,6 @@ def plot_squared_acf(acf_dict, band, title, filename ):
     fig.suptitle(title)
     plt.tight_layout()
     fig.savefig(filename, dpi=150)
-    fig.savefig("figures/histograms.png", dpi=150)
-    fig.savefig("figures/qqplots.png", dpi=150)
     plt.show()
 
 plot_squared_acf(acf, band, 'Squared returns ACF, full sample', 'figures/acf_squared_full.png')
