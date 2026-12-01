@@ -9,9 +9,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 import yfinance as yf
 import warnings
+import os
 from scipy import stats
 from statistics import NormalDist
 warnings.filterwarnings("ignore", message=".*inplace.*")
+os.makedirs("figures", exist_ok=True)
 
 stox = yf.download(['AAPL','JPM','XOM','JNJ'],
                    start = "2018-01-01", end="2026-11-30", auto_adjust=True)
@@ -66,7 +68,7 @@ for ax, t in zip(axes.flatten(), simple_returns.columns):
     ax.set_title(t)
 
 plt.tight_layout()
-plt.show()
+#plt.show()
 
 
 fig, axes = plt.subplots(2, 2, figsize=(10, 8))
@@ -77,7 +79,7 @@ for ax, t in zip(axes.flatten(), simple_returns.columns):
     ax.set_title(t)
 
 plt.tight_layout()
-plt.show()
+#plt.show()
 
 
 results = {}
@@ -94,3 +96,64 @@ for t in simple_returns.columns:
 
 table = pd.DataFrame(results).T
 print(table.round(4))
+
+# Forecast: for returns I expect 2-3 of 20 lags outside the band, because we saw, that the days of big drops were related
+# For squared returns I expect 10 of 20 lags outside the band, because big moves often implies volatility over the next days
+
+lags = range(1, 21)
+acf = {}
+for t in simple_returns.columns:
+    r = simple_returns[t]
+    acf[t] = {
+        "returns": [r.autocorr(lag=k) for k in lags],
+        "squared": [(r**2).autocorr(lag=k) for k in lags]
+    }
+
+n = len(simple_returns)
+band = 1.96 / np.sqrt(n)
+for t in acf.keys():
+    for key in ('returns', 'squared'):
+        significant = np.abs(np.array(acf[t][key])) > band
+        print(t, key, significant.sum())
+
+# results of simple returns are really surprising, let's check, if it stays the same without the pandemic
+
+no_covid = simple_returns.loc['2021-01-01':]
+new_n = len(no_covid)
+new_acf = {}
+for t in no_covid.columns:
+    new_r = no_covid[t]
+    new_acf[t] = {
+        "returns": [new_r.autocorr(lag=k) for k in lags],
+        "squared": [(new_r**2).autocorr(lag=k) for k in lags]
+    }
+
+new_band = 1.96 / np.sqrt(new_n)
+for t in new_acf.keys():
+    for key in ('returns', 'squared'):
+        new_significant = np.abs(np.array(new_acf[t][key])) > new_band
+        print(t, key, new_significant.sum())
+
+
+def plot_squared_acf(acf_dict, band, title, filename ):
+    fig, axes = plt.subplots(2, 2, figsize=(10, 8))
+    for ax, t in zip(axes.flatten(), acf_dict.keys()):
+        ax.bar(lags, acf_dict[t]['squared'])
+        ax.axhline(band, color='red', linestyle='--')
+        ax.axhline(-band, color='red', linestyle='--')
+        ax.set_title(t)
+        ax.set_xlabel('lag')
+    fig.suptitle(title)
+    plt.tight_layout()
+    fig.savefig(filename, dpi=150)
+    fig.savefig("figures/histograms.png", dpi=150)
+    fig.savefig("figures/qqplots.png", dpi=150)
+    plt.show()
+
+plot_squared_acf(acf, band, 'Squared returns ACF, full sample', 'figures/acf_squared_full.png')
+plot_squared_acf(new_acf, new_band, 'Squared returns ACF, from 2021', 'figures/acf_squared_from_2021.png')
+
+# Autocorrelation of returns is at chance level after 2021, so the direction of returns is not predictable.
+# Squared returns, however, are clearly autocorrelated, so the size of moves is. The strength depends
+# on the period: in 2020 volatility stayed high for weeks, after 2021 the effect lasts only a few days.
+# Therefore a risk estimate from the whole sample is too low during a crisis and too high in quiet times.
