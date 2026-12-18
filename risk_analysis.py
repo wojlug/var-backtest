@@ -11,6 +11,7 @@ import yfinance as yf
 import warnings
 import os
 from scipy import stats
+from scipy.stats import norm
 from statistics import NormalDist
 warnings.filterwarnings("ignore", message=".*inplace.*")
 os.makedirs("figures", exist_ok=True)
@@ -38,21 +39,21 @@ simple_returns_std = simple_returns.std()
 log_returns_mean = log_returns.mean()
 log_returns_std = log_returns.std()
 
-print(simple_returns_mean, simple_returns_std, log_returns_mean, log_returns_std)
+#print(simple_returns_mean, simple_returns_std, log_returns_mean, log_returns_std)
 
 # my guess is that kurtosis will be positive, meaning that the tail of the distribution will be thicker and returns will more often be
 # further away from the mean than it would be in normal distribution. I'd expect dozens of days, where  |r − μ| > 4σ.
 kurtosis = simple_returns.kurt()
 skewness = simple_returns.skew()
-print(f'kurtosis:{kurtosis}')
-print(f'skewness:{skewness}')
+#print(f'kurtosis:{kurtosis}')
+#print(f'skewness:{skewness}')
 
 # I expect the days to be somewhere related, even grouped in some 'harsh days', like during covid-19 pandemic
 mask = abs(simple_returns-simple_returns_mean) > 4*simple_returns_std
 extreme_days = prices[mask].count()
 days = {t: mask.index[mask[t]] for t in mask.columns}
-print(f'extreme days:{extreme_days}')
-print(days)
+#print(f'extreme days:{extreme_days}')
+#print(days)
 
 
 fig, axes = plt.subplots(2, 2, figsize=(10, 8))
@@ -69,7 +70,7 @@ for ax, t in zip(axes.flatten(), simple_returns.columns):
 
 plt.tight_layout()
 fig.savefig("figures/histograms.png", dpi=150)
-plt.show()
+#plt.show()
 
 
 fig, axes = plt.subplots(2, 2, figsize=(10, 8))
@@ -81,7 +82,7 @@ for ax, t in zip(axes.flatten(), simple_returns.columns):
 
 plt.tight_layout()
 fig.savefig("figures/qqplots.png", dpi=150)
-plt.show()
+#plt.show()
 
 
 results = {}
@@ -97,7 +98,7 @@ for t in simple_returns.columns:
 
 
 table = pd.DataFrame(results).T
-print(table.round(4))
+#print(table.round(4))
 
 # Forecast: for returns I expect 2-3 of 20 lags outside the band, because we saw, that the days of big drops were related
 # For squared returns I expect 10 of 20 lags outside the band, because big moves often implies volatility over the next days
@@ -116,7 +117,7 @@ band = 1.96 / np.sqrt(n)
 for t in acf.keys():
     for key in ('returns', 'squared'):
         significant = np.abs(np.array(acf[t][key])) > band
-        print(t, key, significant.sum())
+        #print(t, key, significant.sum())
 
 # results of simple returns are really surprising, let's check, if it stays the same without the pandemic
 
@@ -134,7 +135,7 @@ new_band = 1.96 / np.sqrt(new_n)
 for t in new_acf.keys():
     for key in ('returns', 'squared'):
         new_significant = np.abs(np.array(new_acf[t][key])) > new_band
-        print(t, key, new_significant.sum())
+        #print(t, key, new_significant.sum())
 
 
 def plot_squared_acf(acf_dict, band, title, filename ):
@@ -148,7 +149,7 @@ def plot_squared_acf(acf_dict, band, title, filename ):
     fig.suptitle(title)
     plt.tight_layout()
     fig.savefig(filename, dpi=150)
-    plt.show()
+    #plt.show()
 
 plot_squared_acf(acf, band, 'Squared returns ACF, full sample', 'figures/acf_squared_full.png')
 plot_squared_acf(new_acf, new_band, 'Squared returns ACF, from 2021', 'figures/acf_squared_from_2021.png')
@@ -157,3 +158,56 @@ plot_squared_acf(new_acf, new_band, 'Squared returns ACF, from 2021', 'figures/a
 # Squared returns, however, are clearly autocorrelated, so the size of moves is. The strength depends
 # on the period: in 2020 volatility stayed high for weeks, after 2021 the effect lasts only a few days.
 # Therefore a risk estimate from the whole sample is too low during a crisis and too high in quiet times.
+
+def var_es(r, alpha, method):
+    if method == 'hist':
+        q = np.quantile(r, 1 - alpha)
+        var = -q
+        es = -r[r <= q].mean()
+    elif method == 'norm':
+        z = norm.ppf(1 - alpha)
+        var = -(r.mean() + r.std() * z)
+        es = -r.mean() + r.std() * norm.pdf(z) / (1 - alpha)
+    else: raise ValueError('Method must be in {hist, norm}')
+    return var, es
+
+method = ['hist', 'norm']
+alpha = [0.95, 0.99]
+wiersze = []
+
+for kol in simple_returns.columns:
+    for m in method:
+        for a in alpha:
+            v, es = var_es(simple_returns[kol], a, m)
+            wiersze.append({'spolka': kol, 'metoda': m, 'alpha': a,
+                        'VaR': v, 'ES': es})
+
+tab = pd.DataFrame(wiersze)
+print(tab)
+os.makedirs('results', exist_ok=True)
+tab.to_csv('results/var_es_table.csv', index=False)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
