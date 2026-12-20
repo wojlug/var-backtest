@@ -253,7 +253,7 @@ for kol in ['JPM', 'XOM']:
         mask = exceed(simple_returns[kol].dropna(), var)
         wiersze3[(kol, m)] = mask.groupby(mask.index.year).sum()
 yrs = pd.concat(wiersze3,axis=1)
-print(yrs)
+#print(yrs)
 
 # Result (99%): 2020 has ~30% of all exceedances in each column (10/34, 15/47, 10/32, 13/43), expected ~2.5 per year.
 # 2021 is below expected (JPM norm: 0); XOM 2026: 7 hist, 10 norm.
@@ -261,8 +261,23 @@ print(yrs)
 yrs.to_csv('results/exceed_by_year_jpm_xom.csv')
 
 
+r = simple_returns['AAPL'].dropna()
+var = rolling_var(r, 0.99, 'hist')
+mask = exceed(r, var)
+daty = mask[mask].index
+print(len(daty))
 
-
+fig, ax = plt.subplots()
+ax.plot(r.index, r, lw = 0.5, label = 'AAPL daily return')
+ax.plot(var.index, -var, lw = 1.2, color = 'black', label = '-VaR 99% (hist)')
+ax.scatter(daty, r.loc[daty], color = 'red')
+ax.set_xlabel('Date')
+ax.set_ylabel('simple return')
+ax.legend()
+plt.title('AAPL: daily returns and rolling historical VaR 99%')
+fig.tight_layout()
+fig.savefig('figures/aapl_var_hist_99.png', dpi=150, bbox_inches='tight')
+plt.show()
 
 
 
