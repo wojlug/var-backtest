@@ -179,29 +179,86 @@ for kol in simple_returns.columns:
     for m in method:
         for a in alpha:
             v, es = var_es(simple_returns[kol], a, m)
-            wiersze.append({'spolka': kol, 'metoda': m, 'alpha': a,
+            wiersze.append({'Stock': kol, 'Method': m, 'Alpha': a,
                         'VaR': v, 'ES': es})
 
 tab = pd.DataFrame(wiersze)
-print(tab)
+#print(tab)
 os.makedirs('results', exist_ok=True)
 tab.to_csv('results/var_es_table.csv', index=False)
 
+# Perfect model would make 1% of the days exceed VaR at 99%. Because of heavier tails
+# and our results (AAPL's historical VaR at 99% sits at ~5% daily loss, while normal one sits at ~4.33%,
+# I'd guess that 2.2% of the days will exceed our limit using normal method, while 1.8% using historical one.
+# Obviously, because of the highest autocorrelation of squared returns and big moves, highest number of those days will be in 2020.
+
+aapl_ret = simple_returns['AAPL'].dropna()
+
+def rolling_var(r, alpha, method, window=250):
+    if method == 'hist':
+        q = r.rolling(window).quantile(1-alpha)
+        var = -q
+        var = var.shift(1)
+    elif method == 'norm':
+        z = norm.ppf(1 - alpha)
+        mean = r.rolling(window).mean()
+        std = r.rolling(window).std()
+        var = -(mean + std * z)
+        var = var.shift(1)
+    else: raise ValueError('Method must be in {hist, norm}')
+    return var
+
+def exceed(r,var):
+    ok = var.notna()
+    mask = r[ok] < -var[ok]
+    return mask
+
+var_hist = rolling_var(aapl_ret, 0.99, 'hist')
+mask_h   = exceed(aapl_ret, var_hist)
+#print(mask_h.sum(), len(mask_h), mask_h.mean(), mask_h.groupby(mask_h.index.year).sum())
+
+var_norm = rolling_var(aapl_ret, 0.99, 'norm')
+mask_n   = exceed(aapl_ret, var_norm)
+#print(mask_n.sum(), len(mask_n), mask_n.mean(), mask_n.groupby(mask_n.index.year).sum())
+
+# Result: hist 29/1988 = 1.46%, norm 36/1988 = 1.81%; worst year 2020 (7 and 10).
+# Direction right, magnitude overestimated by ~20%; ratio between methods predicted well.
 
 
+# In my opinion JNJ will exceed both 95% and 99% VaR more often than AAPL. 1st and 5th quantile of JNJ's daily returns are higher
+# (meaning smaller loss), so it is easier to hit lower levels especially during crisis.
+# We also see that the biggest difference between 99% normal and historical VaR is also the for JNJ.
+# My prediction for most exceeded days: JNJ > AAPL > XOM > JPM.
 
 
+wiersze2 = []
+for kol in simple_returns.columns:
+    for m in method:
+        for a in alpha:
+            var = rolling_var(simple_returns[kol].dropna(), a, m)
+            mask = exceed(simple_returns[kol].dropna(), var)
+            wiersze2.append({'Stock': kol, 'Method': m, 'Alpha' : a, 'Exceedances number': mask.sum(),
+                            'Number of days': len(mask), 'Percentage': mask.mean()})
 
+tab2 = pd.DataFrame(wiersze2)
+#print(tab2)
 
+# Result: 95% hist 106-110, norm 86-106 (expected ~99); 99% hist 29-34, norm 35-47 (expected ~20).
+# Prediction JNJ > AAPL > XOM > JPM not confirmed: at 99% JPM and XOM had the most.
 
+wiersze3 = {}
+for kol in ['JPM', 'XOM']:
+    for m in method:
+        var = rolling_var(simple_returns[kol].dropna(), 0.99, m)
+        mask = exceed(simple_returns[kol].dropna(), var)
+        wiersze3[(kol, m)] = mask.groupby(mask.index.year).sum()
+yrs = pd.concat(wiersze3,axis=1)
+print(yrs)
 
+# Result (99%): 2020 has ~30% of all exceedances in each column (10/34, 15/47, 10/32, 13/43), expected ~2.5 per year.
+# 2021 is below expected (JPM norm: 0); XOM 2026: 7 hist, 10 norm.
 
-
-
-
-
-
-
+yrs.to_csv('results/exceed_by_year_jpm_xom.csv')
 
 
 
