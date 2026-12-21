@@ -314,18 +314,47 @@ tab4 = pd.concat(wiersze4)
 tab4['udzial_dni'] = tab4['size'] / tab4.groupby(level=0)['size'].transform('sum')
 tab4.to_csv('results/vol_ratio_buckets.csv')
 
+def ewma_var(r, alpha, lam = 0.94):
+    sigma_sq = r.pow(2).ewm(alpha = 1-lam, adjust = False).mean().shift(1)
+    sigma = np.sqrt(sigma_sq)
+    var_t = -sigma * norm.ppf(1 - alpha)
+    return var_t
 
+# For AAPL stock, I expect less exceedances than 29 for hist and 36 for norm method.
+# I'd guess it is somewhere around 24. By that, percentage rate with ratio > 1.2
+# should be less than 3%. I suspect 1.5%.
 
+var_okno = rolling_var(aapl_ret, 0.99, 'hist')
+var_ewma = ewma_var(aapl_ret, 0.99)
+var_ewma = var_ewma.where(var_okno.notna())
 
+r_ewma_test = pd.Series([0.01, -0.05, 0.02])
+print(r_ewma_test.pow(2).ewm(alpha=1-0.94, adjust=False).mean())
 
+print(var_ewma.notna().sum())
+exc = exceed(aapl_ret, var_ewma)
+print(exc.groupby(exc.index.year).sum())
+print(exc.sum(), len(exc))
 
+# Result (AAPL, EWMA 0.94, 99%): 39 exceedances (1.96%); forecast 24 (20-30) not confirmed.
+# More than rolling hist (29) and norm (36).
 
+ratio = vol_ratio(aapl_ret)
+koszyki = pd.cut(ratio,[0, 0.8, 1.2, np.inf])
+var = rolling_var(aapl_ret, 0.99, 'hist')
+exc_ewma = exceed(aapl_ret, var_ewma)
+wyniki = exc_ewma.groupby(koszyki, observed = False).agg(['size', 'sum', 'mean'])
+print(wyniki)
 
+sigma_ewma = var_ewma / (-norm.ppf(1 - 0.99))     # = var_ewma / 2,326
+z_std = aapl_ret / sigma_ewma         # sigma_ewma = sqrt(sigma_sq) z shift(1), tylko dni z VaR
+print(z_std.quantile(0.01), z_std.kurt())
 
+# EWMA by ratio bucket: 1.66% / 2.16% / 2.33% (window hist: 0.22% / 2.01% / 3.36%); dependence on ratio mostly gone.
+# Forecast "below 3%" for ratio > 1.2 confirmed (2.33%); "about 1.5%" not.
 
-
-
-
+# Standardized returns r / sigma_ewma (AAPL): 1% quantile -2.79 (normal: -2.33), excess kurtosis 3.07.
+# EWMA tracks volatility, but tails of standardized returns are still fatter than normal.
 
 
 
