@@ -265,7 +265,6 @@ r = simple_returns['AAPL'].dropna()
 var = rolling_var(r, 0.99, 'hist')
 mask = exceed(r, var)
 daty = mask[mask].index
-print(len(daty))
 
 fig, ax = plt.subplots()
 ax.plot(r.index, r, lw = 0.5, label = 'AAPL daily return')
@@ -277,7 +276,130 @@ ax.legend()
 plt.title('AAPL: daily returns and rolling historical VaR 99%')
 fig.tight_layout()
 fig.savefig('figures/aapl_var_hist_99.png', dpi=150, bbox_inches='tight')
-plt.show()
+#plt.show()
+
+
+
+
+# In days with ratio > 1.2 I expect around 3% rate of exceedances of 99% VaR.
+# Great model would give us 1%, however we've seen previously that our model
+# tends to overvalue a longer period of time in comparison to shorter one.
+
+
+def vol_ratio(r, short = 20, long = 250):
+    ratio = r.rolling(short).std() / r.rolling(long).std()
+    ratio = ratio.shift(1)
+    return ratio
+
+ratio = vol_ratio(aapl_ret)
+koszyki = pd.cut(ratio,[0, 0.8, 1.2, np.inf])
+var = rolling_var(aapl_ret, 0.99, 'hist')
+exc = exceed(aapl_ret, var)
+wyniki = exc.groupby(koszyki, observed = False).agg(['size', 'sum', 'mean'])
+#print(wyniki)
+
+# Result (AAPL, hist 99%): exceedance rate 0.22% / 2.01% / 3.36% for ratio <0.8 / 0.8-1.2 / >1.2 (expected 1%).
+# Rate rises with ratio, but the middle bucket also exceeds (14 of 29): vol-ratio does not explain everything.
+
+
+wiersze4 = {}
+for kol in simple_returns.columns:
+    ratio = vol_ratio(simple_returns[kol])
+    koszyki = pd.cut(ratio, [0, 0.8, 1.2, np.inf])
+    var = rolling_var(simple_returns[kol], 0.99, 'hist')
+    exc = exceed(simple_returns[kol], var)
+    wyniki = exc.groupby(koszyki, observed=False).agg(['size', 'sum', 'mean'])
+    wiersze4[kol] = wyniki
+tab4 = pd.concat(wiersze4)
+tab4['udzial_dni'] = tab4['size'] / tab4.groupby(level=0)['size'].transform('sum')
+tab4.to_csv('results/vol_ratio_buckets.csv')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
