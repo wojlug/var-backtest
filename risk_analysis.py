@@ -329,12 +329,12 @@ var_ewma = ewma_var(aapl_ret, 0.99)
 var_ewma = var_ewma.where(var_okno.notna())
 
 r_ewma_test = pd.Series([0.01, -0.05, 0.02])
-print(r_ewma_test.pow(2).ewm(alpha=1-0.94, adjust=False).mean())
+#print(r_ewma_test.pow(2).ewm(alpha=1-0.94, adjust=False).mean())
 
-print(var_ewma.notna().sum())
+#print(var_ewma.notna().sum())
 exc = exceed(aapl_ret, var_ewma)
-print(exc.groupby(exc.index.year).sum())
-print(exc.sum(), len(exc))
+#print(exc.groupby(exc.index.year).sum())
+#print(exc.sum(), len(exc))
 
 # Result (AAPL, EWMA 0.94, 99%): 39 exceedances (1.96%); forecast 24 (20-30) not confirmed.
 # More than rolling hist (29) and norm (36).
@@ -344,11 +344,11 @@ koszyki = pd.cut(ratio,[0, 0.8, 1.2, np.inf])
 var = rolling_var(aapl_ret, 0.99, 'hist')
 exc_ewma = exceed(aapl_ret, var_ewma)
 wyniki = exc_ewma.groupby(koszyki, observed = False).agg(['size', 'sum', 'mean'])
-print(wyniki)
+#print(wyniki)
 
-sigma_ewma = var_ewma / (-norm.ppf(1 - 0.99))     # = var_ewma / 2,326
-z_std = aapl_ret / sigma_ewma         # sigma_ewma = sqrt(sigma_sq) z shift(1), tylko dni z VaR
-print(z_std.quantile(0.01), z_std.kurt())
+sigma_ewma = var_ewma / (-norm.ppf(1 - 0.99))
+z_std = aapl_ret / sigma_ewma
+#print(z_std.quantile(0.01), z_std.kurt())
 
 # EWMA by ratio bucket: 1.66% / 2.16% / 2.33% (window hist: 0.22% / 2.01% / 3.36%); dependence on ratio mostly gone.
 # Forecast "below 3%" for ratio > 1.2 confirmed (2.33%); "about 1.5%" not.
@@ -356,31 +356,72 @@ print(z_std.quantile(0.01), z_std.kurt())
 # Standardized returns r / sigma_ewma (AAPL): 1% quantile -2.79 (normal: -2.33), excess kurtosis 3.07.
 # EWMA tracks volatility, but tails of standardized returns are still fatter than normal.
 
+a = [0.95, 0.99]
+methods2 = ['hist', 'norm', 'ewma']
+
+wiersze5 = []
+var_check = rolling_var(aapl_ret, 0.99, 'hist')
+for kol in simple_returns.columns:
+    for m in methods2:
+        for a in alpha:
+            if m == 'hist':
+                var = rolling_var(simple_returns[kol], a, 'hist')
+            elif m == 'norm':
+                var = rolling_var(simple_returns[kol], a, 'norm')
+            elif m == 'ewma':
+                var = ewma_var(simple_returns[kol], a, lam = 0.94)
+            else: raise ValueError('Method must be in {hist, norm, ewma}')
+
+            var = var.where(var_check.notna())
+            exc = exceed(simple_returns[kol], var)
+            wiersze5.append({'Stock': kol, 'Method': m, 'Alpha': a,
+ 'Exceedances number': exc.sum(), 'Number of days': len(exc), 'Percentage': exc.mean()})
+
+tab5 = pd.DataFrame(wiersze5)
+tab5['Expected'] = tab5['Number of days'] * (1 - tab5['Alpha'])
+tab5['SD'] = np.sqrt(tab5['Number of days'] * (1 - tab5['Alpha']) * tab5['Alpha'])
+tab5['z'] = (tab5['Exceedances number'] - tab5['Expected']) / tab5['SD']
+tab5.round(4).to_csv('results/var_methods_comparison.csv', index = False)
+
+# Result (EWMA vs window): 95%: all three methods within |z| < 1.4 (expected 99.4 per stock).
+# 99%: all fail (z > 2); sum over 4 stocks: hist 125, norm 161, ewma 162, expected 79.5.
+# EWMA has more exceedances than hist for all 4 stocks; vs window norm the difference is within noise.
+
+wiersze6 = {}
+for kol in simple_returns.columns:
+    ratio = vol_ratio(simple_returns[kol])
+    koszyki = pd.cut(ratio, [0, 0.8, 1.2, np.inf])
+    var_ewma = ewma_var(simple_returns[kol], 0.99).where(var_check.notna())
+    exc_ewma = exceed(simple_returns[kol], var_ewma)
+    wyniki = exc_ewma.groupby(koszyki, observed=False).agg(['size', 'sum', 'mean'])
+    wiersze6[kol] = wyniki
+tab6 = pd.concat(wiersze6)
+tab6['udzial_dni'] = tab6['size'] / tab6.groupby(level=0)['size'].transform('sum')
+#print(tab6)
+tab6.to_csv('results/vol_ratio_buckets_ewma.csv')
+
+# Result (EWMA, 99%, 4 stocks): dependence on ratio mostly gone. Bucket ratio > 1.2: fewer exceedances than window hist
+# (AAPL 13->9, JNJ 13->3, JPM 14->6, XOM 17->8), but ratio < 0.8: more (2->15, 5->23, 7->21, 2->13).
+# JNJ and JPM reversed: highest rate after calm periods (2.8%, 2.5%).
+
+# Forecast (EWMA tail check, standardized returns r / sigma_ewma, 1% quantile):
+# AAPL is not an exception; for JNJ, JPM, XOM I expect the 1% quantile between -2.6 and -2.9
+# (normal: -2.33, AAPL: -2.79). Reason: At the level 1% model underestimates the loss for every stock.
+
+wyniki7 = []
+for kol in simple_returns.columns:
+    var_ewma = ewma_var(simple_returns[kol], 0.99).where(var_check.notna())
+    sigma_ewma = var_ewma / (-norm.ppf(1 - 0.99))
+    z_std = simple_returns[kol] / sigma_ewma
+    wyniki7.append({'Stock': kol, 'Quantile 1%': z_std.quantile(0.01), 'Excess kurtosis': z_std.kurt()})
 
 
+tab7 = pd.DataFrame(wyniki7)
+tab7.to_csv('results/emwa_tail_check.csv', index = False)
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+# Result (EWMA tail check, standardized, 1% quantile): AAPL -2.79, JNJ -2.91, JPM -2.88, XOM -2.69 (normal: -2.33).
+# Forecast: JPM and XOM inside -2.6 ; -2.9, JNJ just outside (-2.91); "AAPL not an exception" confirmed (differences <= 0.12).
+# All four are 15-25% further out than the normal multiplier; kurtosis differs a lot (XOM 1.1, AAPL 3.1, JPM 5.8, JNJ 6.7).
 
 
 
