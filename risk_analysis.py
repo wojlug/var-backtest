@@ -423,7 +423,28 @@ tab7.to_csv('results/emwa_tail_check.csv', index = False)
 # Forecast: JPM and XOM inside -2.6 ; -2.9, JNJ just outside (-2.91); "AAPL not an exception" confirmed (differences <= 0.12).
 # All four are 15-25% further out than the normal multiplier; kurtosis differs a lot (XOM 1.1, AAPL 3.1, JPM 5.8, JNJ 6.7).
 
+var_h = rolling_var(aapl_ret, 0.99, 'hist')
+var_n = rolling_var(aapl_ret, 0.99, 'norm')
+var_e = ewma_var(aapl_ret, 0.99).where(var_check.notna())
+period = slice('2020-02-01','2020-06-30')
+a_returns = aapl_ret[period]
+var_h = var_h[period]
+var_n = var_n[period]
+var_e = var_e[period]
+exc_e = exceed(a_returns, var_e)
 
+filtr = exc_e[exc_e].index
+
+fig, ax = plt.subplots(figsize=(12, 5))
+ax.plot(a_returns.index, a_returns, lw=0.6, color='grey', label='AAPL daily return')
+ax.plot(var_h.index, -var_h, lw=1.2, label='-VaR 99% hist')
+ax.plot(var_n.index, -var_n, lw=1.2, label='-VaR 99% norm')
+ax.plot(var_e.index, -var_e, lw=1.5, label='-VaR 99% EWMA')
+ax.scatter(filtr, a_returns.loc[filtr], color='red', zorder=3, label='EWMA exceedance')
+ax.set_xlabel('Date'); ax.set_ylabel('simple return')
+ax.set_title('AAPL, Feb-Jun 2020: rolling hist, rolling normal and EWMA VaR 99%')
+ax.legend(); fig.tight_layout()
+fig.savefig('figures/aapl_var_comparison_2020.png', dpi=150, bbox_inches='tight')
 
 
 
