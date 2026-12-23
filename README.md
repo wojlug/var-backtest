@@ -7,6 +7,25 @@ exceeding VaR about 1.6 to 2 times more often than the expected 1%. Returns have
 (excess kurtosis 5-13) and volatility clusters, so a 250-day window reacts too slowly in a
 crisis, while EWMA reacts fast but still assumes a normal tail.
 
+## Key findings
+
+- The normal model understates tail risk: the 1% quantile of the data is 11-27% worse than
+  the normal one.
+- Exceedances cluster in turbulent periods (about 30% in 2020 alone for JPM and XOM) and are
+  more frequent when recent volatility is above its 250-day level (AAPL: 0.2% / 2.0% / 3.4%
+  for low / medium / high ratio, expected 1%).
+- EWMA removes this dependence, but for JNJ and JPM it moves the failures to periods after
+  calm (JNJ: 2.8% when recent volatility is low), and it does not reduce the total number of
+  exceedances at 99%.
+- After dividing returns by the EWMA volatility, the 1% quantile is between -2.7 and -2.9
+  (normal: -2.33): volatility is tracked, the shape of the tail is not.
+
+## Repository structure
+
+- `risk_analysis.py`: the full analysis (data download, VaR/ES, rolling and EWMA backtests, plots)
+- `results/`: tables as CSV (VaR/ES, exceedances by method, volatility-ratio buckets, tail check)
+- `figures/`: all plots used in this README
+
 ## Data
 
 - Stocks: AAPL, JPM, XOM, JNJ (four sectors).
@@ -77,7 +96,7 @@ EWMA reacts within days to a crisis. In March 2020 its VaR moves from about -4% 
 three weeks, while the 250-day windows stay between -3% and -7%. It still records five
 exceedances for AAPL during the onset of the crash (two in late February, three in March).
 After the peak EWMA decays within weeks; the historical window stays at its crisis level for
-git add README.md figures/ results/ risk_analysis.pythe rest of the year.
+the rest of the year.
 
 ![VaR comparison, AAPL, 2020](figures/aapl_var_comparison_2020.png)
 
