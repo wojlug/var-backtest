@@ -29,7 +29,8 @@ crisis, while EWMA reacts fast but still assumes a normal tail.
 ## Data
 
 - Stocks: AAPL, JPM, XOM, JNJ (four sectors).
-- Daily prices from Yahoo Finance via `yfinance`, 2018-01-01 to 2026-11-27. <!-- CHECK: source and auto_adjust setting against your download code -->
+- Daily prices from Yahoo Finance via `yfinance` (`auto_adjust=True`, so prices are adjusted
+  for splits and dividends), 2018-01-01 to 2026-11-27.
 - Simple daily returns `r_t = P_t / P_{t-1} - 1`.
 - Backtest sample: 1988 days (the first 250 days are needed to build the first rolling estimate).
 
@@ -55,8 +56,16 @@ in 2020. At the 1% level the historical quantile is 11-27% worse than the normal
 returns are strongly autocorrelated: volatility clusters.
 
 ![Histograms](figures/histograms.png)
+
+*Histograms of daily returns (log scale on the y-axis). The orange curve is a fitted normal distribution.*
+
 ![QQ plots](figures/qqplots.png)
+
+*QQ plots against the normal distribution. Points far from the red line mean heavier tails than normal.*
+
 ![ACF of squared returns](figures/acf_squared_full.png)
+
+*Autocorrelation of squared returns (full sample). The slow decay shows volatility clustering.*
 
 ### 2. Exceedances of the rolling VaR (n = 1988)
 
@@ -74,6 +83,8 @@ historical 125, normal 161, EWMA 162, expected 79.5. Differences between stocks 
 sampling noise.
 
 ![AAPL rolling historical VaR 99%](figures/aapl_var_hist_99.png)
+
+*AAPL daily returns and the rolling 250-day historical VaR at 99%. Red dots are exceedances.*
 
 ### 3. When do exceedances happen?
 
@@ -99,6 +110,8 @@ After the peak EWMA decays within weeks; the historical window stays at its cris
 the rest of the year.
 
 ![VaR comparison, AAPL, 2020](figures/aapl_var_comparison_2020.png)
+
+*AAPL, February-June 2020: historical, normal and EWMA VaR at 99%. Red dots mark EWMA exceedances.*
 
 EWMA removes the dependence on the volatility ratio, but for JNJ and JPM the failures move to
 calm periods instead (EWMA, 99% exceedance rate by ratio bucket, expected 1%):
@@ -135,7 +148,7 @@ stocks (normal: -2.33): the volatility is tracked, the shape of the tail is not.
 ## How to run
 
 ```
-pip install pandas numpy scipy matplotlib yfinance
+pip install -r requirements.txt
 python risk_analysis.py
 ```
 

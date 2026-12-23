@@ -435,15 +435,18 @@ exc_e = exceed(a_returns, var_e)
 
 filtr = exc_e[exc_e].index
 
-fig, ax = plt.subplots(figsize=(12, 5))
+fig, ax = plt.subplots(figsize=(10, 5))
 ax.plot(a_returns.index, a_returns, lw=0.6, color='grey', label='AAPL daily return')
 ax.plot(var_h.index, -var_h, lw=1.2, label='-VaR 99% hist')
 ax.plot(var_n.index, -var_n, lw=1.2, label='-VaR 99% norm')
 ax.plot(var_e.index, -var_e, lw=1.5, label='-VaR 99% EWMA')
 ax.scatter(filtr, a_returns.loc[filtr], color='red', zorder=3, label='EWMA exceedance')
 ax.set_xlabel('Date'); ax.set_ylabel('simple return')
+ax.set_ylabel("return / VaR")
 ax.set_title('AAPL, Feb-Jun 2020: rolling hist, rolling normal and EWMA VaR 99%')
-ax.legend(); fig.tight_layout()
+ax.legend(fontsize=9, loc="lower left")
+ax.tick_params(labelsize=9)
+fig.tight_layout()
 fig.savefig('figures/aapl_var_comparison_2020.png', dpi=150, bbox_inches='tight')
 
 
